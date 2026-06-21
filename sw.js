@@ -1,5 +1,5 @@
 const CACHE_NAME = 'wordbloom-v2';
-const BASE = '/DailyWord';
+const BASE = '/wordbloom';
 const ASSETS = [
   BASE + '/',
   BASE + '/index.html',
