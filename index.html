@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#4A6CF7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="WordBloom">
+  <meta name="description" content="每日记录英语生词，用例句强化记忆，养成长期学习习惯">
+  <link rel="manifest" href="/DailyWord/manifest.json">
+  <link rel="apple-touch-icon" href="/DailyWord/icons/icon-192.png">
+  <link rel="stylesheet" href="/DailyWord/styles.css">
+  <title>WordBloom - 英语生词记录</title>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <div class="app-header">
+      <div class="app-title">WordBloom</div>
+      <div class="header-actions">
+        <button class="icon-btn" id="btn-achievements" title="成就">
+          🏆
+          <span class="badge" id="ach-badge" style="display:none">0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Streak Bar -->
+    <div class="streak-bar">
+      <span class="streak-label">连续记录</span>
+      <div class="streak-dots" id="streak-dots">
+        <span class="streak-dot"></span><span class="streak-dot"></span><span class="streak-dot"></span>
+        <span class="streak-dot"></span><span class="streak-dot"></span><span class="streak-dot"></span>
+        <span class="streak-dot"></span>
+      </div>
+      <span class="streak-count" id="streak-count"></span>
+    </div>
+
+    <!-- Sentence Card Area -->
+    <div class="card-area" id="card-area">
+      <div class="empty-state">
+        <span class="icon">📝</span>
+        <h3>还没有单词</h3>
+        <p>点击下方"输入资产"按钮<br>添加你的第一个英语生词吧！</p>
+      </div>
+    </div>
+
+    <!-- Bottom Bar -->
+    <div class="bottom-bar">
+      <button class="bottom-btn btn-add" id="btn-add-word">
+        + 输入资产
+      </button>
+      <button class="bottom-btn btn-assets" id="btn-assets">
+        📖 我的资产 <span class="count-badge" id="word-count">0</span>
+      </button>
+    </div>
+  </div>
+
+  <script src="/DailyWord/app.js"></script>
+</body>
+</html>

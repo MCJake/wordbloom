@@ -1,0 +1,23 @@
+{
+  "name": "WordBloom - 英语生词记录",
+  "short_name": "WordBloom",
+  "description": "每日记录英语生词，用例句强化记忆，养成长期学习习惯",
+  "start_url": "/DailyWord/",
+  "scope": "/DailyWord/",
+  "display": "standalone",
+  "background_color": "#F8F9FA",
+  "theme_color": "#4A6CF7",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
