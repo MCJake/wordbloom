@@ -423,50 +423,67 @@ class WordGraph {
 
   createEdges() {
     this.edges = [];
-    const sentenceMap = new Map();
+    const addedPairs = new Set();
 
-    // Build sentence co-occurrence map
-    for (const w of this.words) {
-      if (w.sentenceIds) {
-        for (const sid of w.sentenceIds) {
-          if (!sentenceMap.has(sid)) sentenceMap.set(sid, []);
-          sentenceMap.get(sid).push(w.id);
+    // Helper: determine primary POS for a word
+    const getPrimaryPOS = (word) => {
+      if (!word.definitions || word.definitions.length === 0) return null;
+      const pos = word.definitions[0].partOfSpeech.toLowerCase();
+      if (pos === 'noun' || pos === 'n' || pos === 'n.' || pos.startsWith('n')) return 'noun';
+      if (pos === 'verb' || pos === 'v' || pos === 'v.' || pos.startsWith('v')) return 'verb';
+      if (pos === 'adjective' || pos === 'adj' || pos === 'adj.' || pos === 'a' || pos === 'a.' || pos.startsWith('adj')) return 'adjective';
+      // Also check other definitions
+      for (const d of word.definitions) {
+        const p = d.partOfSpeech.toLowerCase();
+        if (p === 'noun' || p === 'n' || p === 'n.' || p.startsWith('n')) return 'noun';
+        if (p === 'verb' || p === 'v' || p === 'v.' || p.startsWith('v')) return 'verb';
+        if (p === 'adjective' || p === 'adj' || p === 'adj.' || p === 'a' || p === 'a.' || p.startsWith('adj')) return 'adjective';
+      }
+      return null;
+    };
+
+    // Group nodes by POS
+    const nouns = [];
+    const verbs = [];
+    const adjectives = [];
+
+    for (const node of this.nodes) {
+      const word = this.words.find(w => w.id === node.id);
+      const pos = getPrimaryPOS(word);
+      if (pos === 'noun') nouns.push(node);
+      else if (pos === 'verb') verbs.push(node);
+      else if (pos === 'adjective') adjectives.push(node);
+    }
+
+    // Solid lines: connect all nouns to each other
+    for (let i = 0; i < nouns.length; i++) {
+      for (let j = i + 1; j < nouns.length; j++) {
+        const pairKey = [nouns[i].id, nouns[j].id].sort().join('-');
+        if (!addedPairs.has(pairKey)) {
+          addedPairs.add(pairKey);
+          this.edges.push({ source: nouns[i], target: nouns[j], type: 'solid' });
         }
       }
     }
 
-    const addedPairs = new Set();
-    for (let i = 0; i < this.nodes.length; i++) {
-      for (let j = i + 1; j < this.nodes.length; j++) {
-        const a = this.nodes[i];
-        const b = this.nodes[j];
-        const pairKey = [a.id, b.id].sort().join('-');
-        if (addedPairs.has(pairKey)) continue;
-
-        let type = null;
-        // Same sentence co-occurrence -> solid
-        for (const [sid, wordIds] of sentenceMap) {
-          if (wordIds.includes(a.id) && wordIds.includes(b.id)) {
-            type = 'solid';
-            break;
-          }
-        }
-        // Same first letter -> dashed
-        if (!type && a.word[0] === b.word[0]) {
-          type = 'dashed';
-        }
-        // Same date added -> dotted
-        if (!type) {
-          const wa = this.words.find(w => w.id === a.id);
-          const wb = this.words.find(w => w.id === b.id);
-          if (wa && wb && wa.dateAdded === wb.dateAdded) {
-            type = 'dotted';
-          }
-        }
-
-        if (type) {
+    // Dashed lines: connect all verbs to each other
+    for (let i = 0; i < verbs.length; i++) {
+      for (let j = i + 1; j < verbs.length; j++) {
+        const pairKey = [verbs[i].id, verbs[j].id].sort().join('-');
+        if (!addedPairs.has(pairKey)) {
           addedPairs.add(pairKey);
-          this.edges.push({ source: a, target: b, type });
+          this.edges.push({ source: verbs[i], target: verbs[j], type: 'dashed' });
+        }
+      }
+    }
+
+    // Dotted lines: connect all adjectives to each other
+    for (let i = 0; i < adjectives.length; i++) {
+      for (let j = i + 1; j < adjectives.length; j++) {
+        const pairKey = [adjectives[i].id, adjectives[j].id].sort().join('-');
+        if (!addedPairs.has(pairKey)) {
+          addedPairs.add(pairKey);
+          this.edges.push({ source: adjectives[i], target: adjectives[j], type: 'dotted' });
         }
       }
     }
@@ -978,9 +995,9 @@ function showAssetsPage() {
     <div class="graph-container" id="graph-container" style="display:none;">
       <canvas id="graph-canvas"></canvas>
       <div class="graph-legend">
-        <div class="graph-legend-item"><span class="legend-line solid"></span> 同句出现</div>
-        <div class="graph-legend-item"><span class="legend-line dashed"></span> 首字母相同</div>
-        <div class="graph-legend-item"><span class="legend-line dotted"></span> 同日添加</div>
+        <div class="graph-legend-item"><span class="legend-line solid"></span> 名词</div>
+        <div class="graph-legend-item"><span class="legend-line dashed"></span> 动词</div>
+        <div class="graph-legend-item"><span class="legend-line dotted"></span> 形容词</div>
       </div>
     </div>
   `;
