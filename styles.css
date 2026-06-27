@@ -584,6 +584,27 @@ html, body {
   flex: 1;
 }
 
+.export-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: var(--primary-light);
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--primary);
+  transition: all 0.2s;
+}
+
+.export-btn:active {
+  transform: scale(0.92);
+  background: var(--primary);
+  color: #fff;
+}
+
 /* ===== Tabs ===== */
 .tabs {
   display: flex;

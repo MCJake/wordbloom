@@ -260,7 +260,8 @@ async function generateSentenceCards(count = 5) {
 
   const cards = [];
   for (let i = 0; i < count; i++) {
-    const wordCount = Math.min(allWords.length, 3);
+    // 2.1: Random 1-3 words, not always 3
+    const wordCount = Math.min(allWords.length, Math.floor(Math.random() * 3) + 1);
     const selected = shuffle(allWords).slice(0, wordCount);
     const sentenceHTML = generateSentence(selected);
 
@@ -376,6 +377,8 @@ class WordGraph {
     this.offsetY = 0;
     this.scale = 1;
     this.panStart = null;
+    this.pinchStartDist = null;
+    this.pinchStartScale = 1;
     this.animationId = null;
     this.init();
   }
@@ -403,14 +406,18 @@ class WordGraph {
   createNodes() {
     const cx = this.width / 2;
     const cy = this.height / 2;
+    // Spread nodes over a wider area for better network visualization
+    const spread = Math.max(300, this.words.length * 40);
     this.nodes = this.words.map((w, i) => ({
       id: w.id,
       word: w.word,
-      x: cx + (Math.random() - 0.5) * 200,
-      y: cy + (Math.random() - 0.5) * 200,
+      // Use a ring layout as base, then random perturbation
+      x: cx + Math.cos((i / this.words.length) * Math.PI * 2) * spread * 0.5 + (Math.random() - 0.5) * spread,
+      y: cy + Math.sin((i / this.words.length) * Math.PI * 2) * spread * 0.5 + (Math.random() - 0.5) * spread,
       vx: 0,
       vy: 0,
-      radius: Math.max(20, Math.min(35, w.word.length * 3 + 14))
+      // 1.2: radius reduced to half of original
+      radius: Math.max(10, Math.min(18, w.word.length * 1.5 + 7))
     }));
   }
 
@@ -466,8 +473,6 @@ class WordGraph {
   }
 
   bindEvents() {
-    let lastTouch = null;
-
     this.canvas.addEventListener('mousedown', (e) => this.onPointerDown(e));
     this.canvas.addEventListener('mousemove', (e) => this.onPointerMove(e));
     this.canvas.addEventListener('mouseup', (e) => this.onPointerUp(e));
@@ -475,22 +480,40 @@ class WordGraph {
 
     this.canvas.addEventListener('touchstart', (e) => {
       if (e.touches.length === 1) {
-        lastTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
         this.onPointerDown(e.touches[0]);
+      } else if (e.touches.length === 2) {
+        // 1.3: Pinch-to-zoom
+        this.pinchStartDist = this.getPinchDist(e.touches);
+        this.pinchStartScale = this.scale;
+        this.dragging = null;
       }
-    });
+    }, { passive: false });
+
     this.canvas.addEventListener('touchmove', (e) => {
       if (e.touches.length === 1) {
         this.onPointerMove(e.touches[0]);
-      } else if (e.touches.length === 2 && lastTouch) {
-        const dx = e.touches[0].clientX - lastTouch.x;
-        const dy = e.touches[0].clientY - lastTouch.y;
-        this.offsetX += dx;
-        this.offsetY += dy;
-        lastTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      } else if (e.touches.length === 2) {
+        // 1.3: Pinch-to-zoom
+        e.preventDefault();
+        const dist = this.getPinchDist(e.touches);
+        if (this.pinchStartDist) {
+          this.scale = Math.max(0.3, Math.min(4, this.pinchStartScale * (dist / this.pinchStartDist)));
+        }
+      }
+    }, { passive: false });
+
+    this.canvas.addEventListener('touchend', (e) => {
+      if (e.touches.length === 0) {
+        this.onPointerUp();
+        this.pinchStartDist = null;
       }
     });
-    this.canvas.addEventListener('touchend', (e) => this.onPointerUp(e));
+  }
+
+  getPinchDist(touches) {
+    const dx = touches[0].clientX - touches[1].clientX;
+    const dy = touches[0].clientY - touches[1].clientY;
+    return Math.sqrt(dx * dx + dy * dy);
   }
 
   onPointerDown(e) {
@@ -499,8 +522,8 @@ class WordGraph {
     const y = e.clientY - rect.top;
 
     for (const node of this.nodes) {
-      const dx = x - (node.x + this.offsetX);
-      const dy = y - (node.y + this.offsetY);
+      const dx = (x - this.offsetX) / this.scale - node.x;
+      const dy = (y - this.offsetY) / this.scale - node.y;
       if (Math.sqrt(dx * dx + dy * dy) < node.radius + 4) {
         this.dragging = node;
         // Show word detail
@@ -515,8 +538,8 @@ class WordGraph {
   onPointerMove(e) {
     if (this.dragging) {
       const rect = this.canvas.getBoundingClientRect();
-      this.dragging.x = e.clientX - rect.left - this.offsetX;
-      this.dragging.y = e.clientY - rect.top - this.offsetY;
+      this.dragging.x = (e.clientX - rect.left - this.offsetX) / this.scale;
+      this.dragging.y = (e.clientY - rect.top - this.offsetY) / this.scale;
     } else if (this.panStart) {
       const dx = e.clientX - this.panStart.x;
       const dy = e.clientY - this.panStart.y;
@@ -533,14 +556,15 @@ class WordGraph {
 
   onWheel(e) {
     e.preventDefault();
-    this.scale = Math.max(0.5, Math.min(2, this.scale - e.deltaY * 0.001));
+    this.scale = Math.max(0.3, Math.min(4, this.scale - e.deltaY * 0.001));
   }
 
   simulate() {
+    // 1.1: Reduced center gravity, stronger edge attraction, balanced repulsion
     const centerX = this.width / 2 - this.offsetX;
     const centerY = this.height / 2 - this.offsetY;
 
-    // Repulsion between all nodes
+    // Repulsion between all nodes — reduced to allow edges to pull nodes together
     for (let i = 0; i < this.nodes.length; i++) {
       for (let j = i + 1; j < this.nodes.length; j++) {
         const a = this.nodes[i];
@@ -548,7 +572,7 @@ class WordGraph {
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-        const force = 800 / (dist * dist);
+        const force = 300 / (dist * dist);
         const fx = (dx / dist) * force;
         const fy = (dy / dist) * force;
         a.vx -= fx;
@@ -558,12 +582,12 @@ class WordGraph {
       }
     }
 
-    // Attraction along edges
+    // Attraction along edges — stronger to pull connected nodes together
     for (const edge of this.edges) {
       const dx = edge.target.x - edge.source.x;
       const dy = edge.target.y - edge.source.y;
       const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-      const force = dist * 0.005;
+      const force = dist * 0.02;
       const fx = (dx / dist) * force;
       const fy = (dy / dist) * force;
       edge.source.vx += fx;
@@ -572,13 +596,13 @@ class WordGraph {
       edge.target.vy -= fy;
     }
 
-    // Center gravity
+    // Very light center gravity — just to keep the graph from drifting
     for (const node of this.nodes) {
       if (node === this.dragging) continue;
-      node.vx += (centerX - node.x) * 0.001;
-      node.vy += (centerY - node.y) * 0.001;
-      node.vx *= 0.9;
-      node.vy *= 0.9;
+      node.vx += (centerX - node.x) * 0.0003;
+      node.vy += (centerY - node.y) * 0.0003;
+      node.vx *= 0.88;
+      node.vy *= 0.88;
       node.x += node.vx;
       node.y += node.vy;
     }
@@ -618,19 +642,19 @@ class WordGraph {
       ctx.fillStyle = '#FFFFFF';
       ctx.fill();
       ctx.strokeStyle = '#4A6CF7';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.5;
       ctx.stroke();
 
       // Shadow
-      ctx.shadowColor = 'rgba(0,0,0,0.08)';
-      ctx.shadowBlur = 8;
+      ctx.shadowColor = 'rgba(0,0,0,0.06)';
+      ctx.shadowBlur = 6;
       ctx.fill();
       ctx.shadowColor = 'transparent';
       ctx.shadowBlur = 0;
 
-      // Label
+      // Label — smaller font to match smaller nodes
       ctx.fillStyle = '#1F2937';
-      ctx.font = `600 ${Math.max(11, node.radius * 0.45)}px -apple-system, sans-serif`;
+      ctx.font = `600 ${Math.max(9, node.radius * 0.55)}px -apple-system, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(node.word, node.x, node.y);
@@ -944,6 +968,7 @@ function showAssetsPage() {
     <div class="page-header">
       <button class="page-back" id="assets-back">←</button>
       <div class="page-title">单词资产</div>
+      <button class="export-btn" id="btn-export" title="导出单词">📤</button>
     </div>
     <div class="tabs">
       <button class="tab active" data-tab="list">列表</button>
@@ -961,6 +986,9 @@ function showAssetsPage() {
   `;
 
   document.querySelector('.app-container').appendChild(page);
+
+  // Export button
+  document.getElementById('btn-export').addEventListener('click', () => showExportOptions());
 
   // Back button
   document.getElementById('assets-back').addEventListener('click', () => {
@@ -1056,6 +1084,87 @@ async function updateGraphSentences() {
   }
   // We don't persist this, it's just for graph building
   return words;
+}
+
+// ===== Export Functions =====
+function showExportOptions() {
+  const content = `
+    <div class="modal-sheet">
+      <div class="modal-handle"></div>
+      <div class="modal-title">导出单词资产</div>
+      <div class="modal-actions" style="flex-direction:column;gap:10px">
+        <button class="modal-btn modal-btn-confirm" id="btn-export-csv">📊 导出为 CSV</button>
+        <button class="modal-btn modal-btn-confirm" id="btn-export-md" style="background:var(--success)">📝 导出为 Markdown</button>
+        <button class="modal-btn modal-btn-cancel" id="btn-export-cancel">取消</button>
+      </div>
+    </div>
+  `;
+
+  const overlay = showModal(content);
+
+  document.getElementById('btn-export-cancel').addEventListener('click', () => closeModal(overlay));
+  document.getElementById('btn-export-csv').addEventListener('click', async () => {
+    await exportWords('csv');
+    closeModal(overlay);
+  });
+  document.getElementById('btn-export-md').addEventListener('click', async () => {
+    await exportWords('md');
+    closeModal(overlay);
+  });
+}
+
+async function exportWords(format) {
+  const words = await dbGetAll('words');
+  if (words.length === 0) {
+    showToast('没有单词可导出', 'error');
+    return;
+  }
+
+  let content, filename, mimeType;
+
+  if (format === 'csv') {
+    // CSV header
+    content = 'Word,Phonetic,PartOfSpeech,Definition,Example,DateAdded\n';
+    for (const w of words) {
+      for (const d of w.definitions) {
+        content += `"${w.word}","${w.phonetic || ''}","${d.partOfSpeech}","${(d.definition || '').replace(/"/g, '""')}","${(d.example || '').replace(/"/g, '""')}","${w.dateAdded}"\n`;
+      }
+      if (w.definitions.length === 0) {
+        content += `"${w.word}","${w.phonetic || ''}","","","","${w.dateAdded}"\n`;
+      }
+    }
+    filename = `wordbloom-words-${todayStr()}.csv`;
+    mimeType = 'text/csv;charset=utf-8';
+  } else {
+    // Markdown format
+    content = `# WordBloom 单词资产\n\n> 导出日期：${todayStr()}\n> 总计：${words.length} 个单词\n\n---\n\n`;
+    for (const w of words) {
+      content += `## ${w.word}\n\n`;
+      if (w.phonetic) content += `**音标**：${w.phonetic}\n\n`;
+      if (w.definitions.length > 0) {
+        content += `| 词性 | 释义 | 例句 |\n|------|------|------|\n`;
+        for (const d of w.definitions) {
+          content += `| ${d.partOfSpeech} | ${d.definition} | ${d.example || '-'} |\n`;
+        }
+      }
+      content += `\n*添加日期：${w.dateAdded}*\n\n---\n\n`;
+    }
+    filename = `wordbloom-words-${todayStr()}.md`;
+    mimeType = 'text/markdown;charset=utf-8';
+  }
+
+  // Download
+  const blob = new Blob(['\uFEFF' + content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  showToast(`已导出 ${words.length} 个单词`, 'success');
 }
 
 // ===== Achievements Page =====
